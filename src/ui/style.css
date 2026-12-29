@@ -1,0 +1,45 @@
+:root { --ink: #0c2148; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #7f9cc0; }
+body { font: 500 17px/1.35 'Schibsted Grotesk Variable', system-ui, sans-serif; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+main > * { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#hint { position: fixed; right: clamp(18px, 3.4vw, 56px); top: clamp(18px, 3.4vw, 56px); font-size: clamp(16px, 1.45vw, 21px); font-weight: 600; transition: opacity .5s; pointer-events: none; }
+#hint.gone { opacity: 0; }
+#note { position: fixed; left: 0; top: 0; max-width: min(340px, calc(100vw - 28px)); text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; font-size: 15.5px; }
+#note strong { display: block; font-size: clamp(19px, 1.6vw, 24px); font-weight: 700; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 4px; }
+#note.on { opacity: 1; }
+
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.solid { background: var(--ink); color: #f6f0e6; font-weight: 650; min-height: 48px; padding: 0 22px; border-radius: 24px; white-space: nowrap; }
+.solid.soft { background: #dfe5f3; color: var(--ink); }
+.plain { font-weight: 600; min-height: 44px; padding: 0 10px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+[hidden] { display: none !important; }
+#foot { position: fixed; left: clamp(18px, 3.4vw, 56px); bottom: clamp(16px, 2.6vw, 34px); display: flex; gap: 12px; align-items: center; transition: opacity .3s; }
+.at-mirror #foot, .at-mirror #hint { opacity: 0; pointer-events: none; visibility: hidden; }
+#you { position: fixed; inset: auto 0 0; background: #f6f0e6; animation: rise .5s .55s cubic-bezier(.2, .8, .2, 1) backwards; } @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+#ask { display: flex; align-items: center; justify-content: center; gap: 14px 30px; padding: 20px clamp(18px, 3.4vw, 56px); }
+#ask h2 { font-size: clamp(30px, 3.4vw, 50px); letter-spacing: -.045em; line-height: 1; }
+#ask p { font-size: 15.5px; line-height: 1.35; max-width: 27ch; margin-left: auto; }
+#ask h2 { margin-right: auto; white-space: nowrap; }
+#msg { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); background: var(--ink); color: #f6f0e6; padding: 9px 18px; border-radius: 20px; font-weight: 600; width: max-content; max-width: calc(100vw - 36px); text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; } #msg.on { opacity: 1; }
+#bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px 24px; padding: 16px clamp(18px, 3.4vw, 56px); }
+#bar .row { gap: 8px; flex-wrap: nowrap; } #bar .solid { padding: 0 19px; }
+#lend { display: flex; gap: 8px; } #lend button { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; padding: 0; background: #b8c6e2; flex: none; transition: transform .2s; } #lend canvas { width: 100%; height: 100%; display: block; } #lend button[aria-pressed='true'] { box-shadow: 0 0 0 3px #f6f0e6, 0 0 0 6px var(--ink); } #lend button:hover { transform: translateY(-3px); }
+#beads { display: flex; gap: 4px; margin-left: -9px; } #beads button { width: 44px; height: 44px; position: relative; padding: 0; } #beads button::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--c); box-shadow: inset 0 -5px 8px #0003, inset 0 3px 5px #fff6, 2px 4px 7px -1px color-mix(in srgb, var(--c), #10254a 45%); transition: inset .2s; } #beads button[aria-pressed='true']::before { inset: 3px; }
+#size { display: block; font-size: 15px; font-weight: 600; white-space: pre-line; line-height: 1.35; }
+dialog { margin: auto; border: 0; padding: clamp(22px, 3vw, 40px); max-width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; background: #f6f0e6; color: var(--ink); border-radius: 6px; } dialog::backdrop { background: #0c214880; }
+dialog h2 { font-size: 34px; letter-spacing: -.04em; line-height: 1.05; } dialog p { margin-top: 14px; } dialog .fine { font-size: 14px; } dialog form { margin-top: 20px; }
+@media (max-width: 1180px) { #bar { grid-template-columns: auto 1fr; } #bar .row { grid-column: 1 / -1; justify-content: start; } #ask { flex-wrap: wrap; } #ask p { margin: 0; max-width: none; } }
+@media (max-width: 720px) {
+  #hint { top: 23px; font-size: 15px; } .solid { padding: 0 17px; }
+  #ask { flex-direction: column; gap: 11px; padding: 18px 16px 12px; text-align: center; } #ask h2 { margin: 0; } #ask p { max-width: 34ch; }
+  #bar { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 13px 14px 10px; justify-items: center; } #lend { gap: 7px; } #lend button { width: clamp(44px, 14.2vw, 62px); height: clamp(44px, 14.2vw, 62px); } .mid { display: grid; justify-items: center; } #beads { margin: 0; } #size { font-size: 14.5px; text-align: center; } #bar .row { justify-content: center; }  #bar .row { gap: 6px; font-size: 15.5px; } #bar .solid { padding: 0 13px; } #bar .plain { padding: 0 6px; } #bar .wide { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #you { inset: 0 0 0 auto; width: 308px; display: grid; align-items: center; overflow: auto; } #ask, #bar { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 10px; padding: 12px; text-align: center; } #ask h2 { margin: 0; font-size: 28px; } #ask p { margin: 0; }
+  #lend { flex-wrap: wrap; justify-content: center; } #lend button { width: 58px; height: 58px; } .mid { display: grid; justify-items: center; } #beads { margin: 0; } #size { text-align: center; } #bar .row { flex-wrap: wrap; justify-content: center; } #bar .wide { display: none; } #msg { position: fixed; bottom: 12px; left: calc((100vw - 308px) / 2); max-width: calc(100vw - 340px); }
+}
+dialog h2:focus { outline: none; }
