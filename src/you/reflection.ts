@@ -18,8 +18,8 @@ export class Reflection {
   mode: 'none' | 'live' | 'bust' = 'none'; private heads?: HeadSet; private bust?: THREE.Mesh; who = 0; private PD = [63.12, 59.29, 68.32]; turn = 0.3; turnTo = 0.3; private room: THREE.Color = new THREE.Color('#8fa9cf');
   private light = { r: 0.6, g: 0.6, b: 0.6, side: 0 }; private tiny = document.createElement('canvas');
 
-  constructor(private r: THREE.WebGLRenderer, size: number, env: THREE.Texture, private make: (s: FrameSpec, scale: number) => Frame, private free: (f: Frame) => void) {
-    this.rt = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  constructor(private r: THREE.WebGLRenderer, private most: number, env: THREE.Texture, private make: (s: FrameSpec, scale: number) => Frame, private free: (f: Frame) => void) {
+    this.rt = new THREE.WebGLRenderTarget(most, most, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.backMat = new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, toneMapped: false, uniforms: { t: { value: null }, on: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t, v).rgb, 1.); }' });
     this.back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.backMat); this.back.renderOrder = -10; this.back.visible = false; this.scene.add(this.back);
     this.scene.environment = env; this.scene.environmentIntensity = 0.8; this.scene.add(this.key, this.key.target, this.hemi, this.head); this.head.matrixAutoUpdate = false;
@@ -49,6 +49,7 @@ export class Reflection {
       for (const l of f.front.loops) for (let i = 0; i < l.length; i += 3) { const [x, y] = l[i]; let sum = 0, w = 0; for (let j = 0; j < 468; j++) { const d = (a[j * 3] - x) ** 2 + (a[j * 3 + 1] - y - y0) ** 2; if (d < 90) { const k = 1 / (d + 3); sum += a[j * 3 + 2] * k; w += k; } } if (w) need = Math.max(need, sum / w + 0.5 - wrapZ(x)); }
       f.position.z = Math.min(need, f.position.z + 5);
     }
+    if (this.mode === 'live') f.position.y -= 1.5;
     this.seated.copy(f.position); }
 
   /** Reads this person's own shape out of the 468 points, in real millimetres from between the pupils. */
@@ -70,6 +71,8 @@ export class Reflection {
     this.follow(0.08);
     if (src) this.meter(src);
   }
+  /** No point drawing more pixels than the mirror covers on screen. */
+  sharp(px: number) { const n = Math.round(Math.min(this.most, Math.max(384, px)) / 64) * 64; if (n !== this.rt.width) this.rt.setSize(n, n); }
   settle() { this.settled = 1; }
   center() { this.follow(1); }
   private follow(k: number) { if (!this.seen || !this.shape) return; const M = this.head.matrix, c = new THREE.Vector3(0, -12, 0).applyMatrix4(M), th = Math.tan(D(FOV / 2)), size = (this.shape.width * new THREE.Vector3().setFromMatrixScale(M).x) / (-c.z * th * 2); this.aim(lerp(this.cx, 0.5 + c.x / (-c.z * th * this.aspect) / 2, k), lerp(this.cy, 0.5 - c.y / (-c.z * th) / 2, k), Math.max((size * 1000) / 0.66, Math.min((size * 1000) / 0.47, 2200 * this.aspect * Math.min(this.cx, 1 - this.cx))), k * 0.7 + (k === 1 ? 0.3 : 0)); }
@@ -98,7 +101,7 @@ export class Reflection {
       const at = new THREE.Vector3(0, 0, bust ? -400 : h.ear.z).applyMatrix4(M), n = new THREE.Vector3(0, 0, 1).transformDirection(M); this.clip.setFromNormalAndCoplanarPoint(n, at);
       const o = new THREE.Vector3(0, 0, 0).applyMatrix4(M), s = new THREE.Vector3().setFromMatrixScale(M).x; this.key.target.position.copy(o); this.key.position.copy(o).add(new THREE.Vector3(bust ? -150 : clamp(this.light.side * 500, -190, 190), 250, 240).multiplyScalar(s)); const c = this.key.shadow.camera, q = 110 * s; if (Math.abs(c.right - q) > 2) { c.left = c.bottom = -q; c.right = c.top = q; c.far = 700 * s; c.updateProjectionMatrix(); }
     }
-    this.scene.updateMatrixWorld(true); const old = r.getRenderTarget(), lc = r.localClippingEnabled, tm = r.toneMapping, cc = new THREE.Color(); r.getClearColor(cc); r.localClippingEnabled = true; r.toneMapping = THREE.NoToneMapping; r.setClearColor(0x000000, 1); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(old); r.localClippingEnabled = lc; r.toneMapping = tm; r.setClearColor(cc, 1);
+    this.scene.updateMatrixWorld(true); const old = r.getRenderTarget(), lc = r.localClippingEnabled, tm = r.toneMapping, cc = new THREE.Color(); r.getClearColor(cc); const au = r.shadowMap.autoUpdate, ts = r.transmissionResolutionScale; r.shadowMap.autoUpdate = true; r.transmissionResolutionScale = 0.6; r.localClippingEnabled = true; r.toneMapping = THREE.NoToneMapping; r.setClearColor(0x000000, 1); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(old); r.shadowMap.autoUpdate = au; r.transmissionResolutionScale = ts; r.localClippingEnabled = lc; r.toneMapping = tm; r.setClearColor(cc, 1);
   }
 
   /** Where a touch on the mirror lands on the front of the glasses, in frame millimetres. u and v run 0 to 1. */

@@ -28,20 +28,27 @@ class Euro {                                                // smooth when still
 export class Tracker {
   private lm!: FaceLandmarker; private mode: 'IMAGE' | 'VIDEO' = 'VIDEO'; private last = 0; private n = 0; private units: number[] = []; private pds: number[] = [];
   private pos = [0, 1, 2].map(() => new Euro(1.6, 0.012)); private rot = [0, 1, 2, 3].map(() => new Euro(1.6, 1.4)); private q0 = new THREE.Quaternion();
-  local = new Float32Array(N * 3); lost = 0; ms = 0; delegate = 'GPU';
+  local = new Float32Array(N * 3); lost = 0; ms = 0; spent = 0; delegate = 'GPU';
 
+  /** Fetches the tracker once, both files side by side, and says how far along it is. */
+  got = 0; private bytes?: Promise<[ArrayBuffer, ArrayBuffer]>;
+  fetch(base = import.meta.env.BASE_URL) {
+    const get = async (u: string) => { const r = await fetch(base + u); if (!r.ok || !r.body) throw new Error(`${r.status}`); const parts: Uint8Array[] = [], rd = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; this.got += value.length / __TRACKER_BYTES__; } const o = new Uint8Array(n); n = 0; for (const q of parts) { o.set(q, n); n += q.length; } return o.buffer; };
+    return (this.bytes ??= Promise.all([get(`${__TRACKER_DIR__}/vision_wasm_internal.wasm`), get('models/face_landmarker.task')]).catch(e => { this.bytes = undefined; this.got = 0; throw e; }));
+  }
   async load(base = import.meta.env.BASE_URL) {
-    const { FaceLandmarker: L } = await import('@mediapipe/tasks-vision');
-    const files = { wasmLoaderPath: `${base}tracker/vision_wasm_internal.js`, wasmBinaryPath: `${base}tracker/vision_wasm_internal.wasm` };
-    const make = (delegate: 'GPU' | 'CPU') => L.createFromOptions(files as never, { baseOptions: { modelAssetPath: `${base}models/face_landmarker.task`, delegate }, runningMode: this.mode, numFaces: 1, outputFacialTransformationMatrixes: true, minFaceDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    const [{ FaceLandmarker: L }, [wasm, model]] = await Promise.all([import('@mediapipe/tasks-vision'), this.fetch(base)]), url = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
+    const files = { wasmLoaderPath: `${base}${__TRACKER_DIR__}/vision_wasm_internal.js`, wasmBinaryPath: url };
+    const make = (delegate: 'GPU' | 'CPU') => L.createFromOptions(files as never, { baseOptions: { modelAssetBuffer: new Uint8Array(model.slice(0)), delegate }, runningMode: this.mode, numFaces: 1, outputFacialTransformationMatrixes: true, minFaceDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     try { this.lm = await make('GPU'); } catch { this.delegate = 'CPU'; this.lm = await make('CPU'); }
+    URL.revokeObjectURL(url);
   }
   forget() { this.n = 0; this.units = []; this.pds = []; this.lost = 0; this.pos.forEach(e => e.reset()); this.rot.forEach(e => e.reset()); }
 
   async setMode(m: 'IMAGE' | 'VIDEO') { if (m !== this.mode) { this.mode = m; await this.lm.setOptions({ runningMode: m }); } }
 
   see(src: HTMLVideoElement | HTMLCanvasElement, w: number, h: number, now: number): Seen | null {
-    const t0 = performance.now(), out = this.mode === 'VIDEO' ? this.lm.detectForVideo(src, Math.max(now, this.last + 1)) : this.lm.detect(src); this.ms += (performance.now() - t0 - this.ms) * 0.1;
+    const t0 = performance.now(), out = this.mode === 'VIDEO' ? this.lm.detectForVideo(src, Math.max(now, this.last + 1)) : this.lm.detect(src); this.spent = performance.now() - t0; this.ms += (this.spent - this.ms) * 0.1;
     const dt = Math.min(0.2, Math.max(0.005, (now - this.last) / 1000)); this.last = Math.max(now, this.last + 1);
     const p = out.faceLandmarks[0], M = out.facialTransformationMatrixes[0]; if (!p || !M) { this.lost += dt; return null; }
     if (this.lost > 0.5) { this.pos.forEach(e => e.reset()); this.rot.forEach(e => e.reset()); } this.lost = 0;
