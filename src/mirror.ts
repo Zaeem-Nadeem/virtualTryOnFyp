@@ -4,11 +4,12 @@ import type { FrameSpec } from './frame/spec';
 import type { Alive } from './scene/alive';
 import { Reflection } from './you/reflection';
 import { Tracker } from './you/tracker';
+import type { Look } from './you/eye';
 import { cut, grab, pull } from './you/fitting';
 
 // The visitor's turn. The view moves up to the mirror, and the mirror shows them.
 
-interface Room { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; wall: THREE.Object3D; hand: THREE.Object3D; env: THREE.Texture; L: Record<string, Alive>; lives: Alive[]; small: boolean; still: boolean; makePair(s: FrameSpec, colour: number): Frame; drop(f: Frame): void; ready: Map<Alive, Frame>; colours: { c: string }[]; redraw(): void; sing(n: number, soft?: number): void }
+interface Room { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; wall: THREE.Object3D; hand: THREE.Object3D; env: THREE.Texture; L: Record<string, Alive>; lives: Alive[]; small: boolean; still: boolean; makePair(s: FrameSpec, colour: number): Frame; drop(f: Frame): void; ready: Map<Alive, Frame>; colours: { c: string }[]; redraw(): void; steady(): boolean; sing(n: number, soft?: number): void }
 interface View { x: number; y: number; z: number; off: number; ox?: number }
 const $ = <T extends Element>(q: string) => document.querySelector(q) as T, { clamp, lerp } = THREE.MathUtils;
 
@@ -18,7 +19,7 @@ export function startMirror(R: Room) {
   const ref = new Reflection(R.r, R.small ? 896 : 1280, R.env, s => R.makePair(s, colour), R.drop); ref.rt.texture.wrapS = THREE.RepeatWrapping; ref.rt.texture.repeat.x = -1; ref.rt.texture.offset.x = 1;
   const people = R.lives.filter(l => l.thing.face), tracker = new Tracker(); let loaded: Promise<void> | undefined, colour = 1, from: Alive = R.L.Pear, spec: FrameSpec | null = null, own = false;
   let on = false, m = 0, W = 1, H = 1, base: View = { x: 0, y: 0, z: 0, off: 0 }, near: View = { ...base }, yaw0 = group.rotation.y, wallX = 0, slide = 0, tilt0 = -0.1, aside: { g: THREE.Object3D; x: number; to: number }[] = [], dirty = false, sayFor = 0, live = 0, stream: MediaStream | null = null, still: THREE.Texture | null = null, portraits = false;
-  const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true }), shot = document.createElement('canvas'), pen = shot.getContext('2d', { alpha: false })!; let vtex = new THREE.CanvasTexture(shot); vtex.colorSpace = THREE.SRGBColorSpace; let fresh = false; const watch = new THREE.Vector3();
+  const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true }), shot = document.createElement('canvas'), pen = shot.getContext('2d', { alpha: false })!; let vtex = new THREE.CanvasTexture(shot); vtex.colorSpace = THREE.SRGBColorSpace; let fresh = false, busy = false, got: Look | null = null; const watch = new THREE.Vector3();
 
   const tell = (t: string, secs = 0) => { msg.textContent = t; msg.classList.toggle('on', !!t); sayFor = secs; };
   function show(live: boolean) { mat.emissiveMap = live ? ref.rt.texture : roomMap; mat.toneMapped = !live; mat.envMapIntensity = live ? 0.12 : 0.8; mat.needsUpdate = true; if (M.frame) M.frame.visible = !live; ask.hidden = live; bar.hidden = !live; fitView(); }
@@ -31,7 +32,7 @@ export function startMirror(R: Room) {
   people.forEach(l => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 168; b.append(c); b.setAttribute('aria-label', `Borrow the ${l.thing.name.toLowerCase()}'s pair`); b.title = `The ${l.thing.name.toLowerCase()}'s pair`; b.onclick = () => choose(l); lend.append(b); });
   R.colours.forEach((c, i) => { const b = document.createElement('button'); b.style.setProperty('--c', c.c); b.setAttribute('aria-label', ['Tomato', 'Bottle green', 'Honey', 'Lagoon', 'Smoke'][i]); b.onclick = () => { colour = i; marks(); dress(false); }; beads.append(b); });
   function portrait() {
-    if (portraits) return; portraits = true; R.redraw(); const held = R.hand.visible, cam = new THREE.PerspectiveCamera(20, 1, 20, 3000), px = 168, dpr = R.r.getPixelRatio(), vis = R.lives.map(l => l.thing.group.visible), rot = R.lives.map(l => l.thing.group.rotation.y), at = R.lives.map(l => l.thing.group.position.clone());
+    if (portraits || !R.steady()) return; portraits = true; R.redraw(); const held = R.hand.visible, cam = new THREE.PerspectiveCamera(20, 1, 20, 3000), px = 168, dpr = R.r.getPixelRatio(), vis = R.lives.map(l => l.thing.group.visible), rot = R.lives.map(l => l.thing.group.rotation.y), at = R.lives.map(l => l.thing.group.position.clone());
     const bg = R.scene.background; R.wall.visible = R.hand.visible = false; R.scene.background = new THREE.Color('#a9bbdf');
     people.forEach((l, i) => {
       const f = l.frame ?? R.ready.get(l) ?? R.makePair(l.thing.spec, l.thing.colour), back = l.on && l.landed ? null : l.sit(f); if (back) f.splay(-0.2, 1); R.lives.forEach(o => (o.thing.group.visible = o === l)); const g = l.thing.group, F = l.thing.face!, w = Math.max(F.w * 1.5, 34); g.rotation.y = -0.22; g.position.set(-112, 0, -6);
@@ -53,11 +54,11 @@ export function startMirror(R: Room) {
   async function photo(src: Blob | HTMLCanvasElement) {
     tell('Looking for a face.'); waiting = true; let c: HTMLCanvasElement; try { if (src instanceof Blob) { const b = await createImageBitmap(src, { imageOrientation: 'from-image' }), k = Math.min(1, 1600 / Math.max(b.width, b.height)); c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height); } else c = src; } catch { tell('I can’t open that file. A JPG or PNG photo works.', 6); return false; }
     try { await load(); waiting = false; await tracker.setMode('IMAGE'); } catch { fail('The face tracker would not load. Check your connection and try again.'); return false; }
-    tracker.forget(); const seen = tracker.see(c, c.width, c.height, performance.now()); if (!seen) { tell('I can’t find a face in that photo. One face, looking at the camera, works best.', 7); return false; }
-    stop(); still?.dispose(); still = new THREE.CanvasTexture(c); still.colorSpace = THREE.SRGBColorSpace; ref.picture(still, c.width, c.height); for (let i = 0; i < 40; i++) ref.update(seen, c); ref.center(); ref.settle(); own = false; dress(); show(true); tell(''); faceB.hidden = true; return true;
+    tracker.forget(); const got = await tracker.look(c), seen = tracker.see(got, c.width, c.height, performance.now()); if (!seen) { tell('I can’t find a face in that photo. One face, looking at the camera, works best.', 7); return false; }
+    stop(); still?.dispose(); still = new THREE.CanvasTexture(c); still.colorSpace = THREE.SRGBColorSpace; ref.picture(still, c.width, c.height); for (let i = 0; i < 40; i++) ref.update(seen, got.light); ref.center(); ref.settle(); own = false; dress(); show(true); tell(''); faceB.hidden = true; return true;
   }
   async function borrow(next = false) { tell(''); if (!next) stop(); await ref.borrow(next ? ref.who + 1 : ref.who); if (next) ref.turn -= 1.6; own = false; dress(); show(true); faceB.hidden = false; tell(next ? '' : 'Drag to turn the head.', 4); }
-  function stop() { live = 0; waiting = false; stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; ref.off(); faceB.hidden = true; }
+  function stop() { live = 0; got = null; waiting = false; stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; ref.off(); faceB.hidden = true; }
 
   $<HTMLButtonElement>('#cam').onclick = () => void camera(); $<HTMLButtonElement>('#pic').onclick = () => file.click(); file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (f) void photo(f); }; $<HTMLButtonElement>('#bust').onclick = () => void borrow(); faceB.onclick = () => void borrow(true); $<HTMLButtonElement>('#back').onclick = close; $<HTMLButtonElement>('#leave').onclick = close; enter.onclick = () => open();
   $<HTMLButtonElement>('#other').onclick = () => { stop(); show(false); tell(''); };
@@ -92,9 +93,13 @@ export function startMirror(R: Room) {
     const to = on ? 1 : 0; m = R.still ? to : clamp(m + Math.sign(to - m) * dt * 0.95, 0, 1); if (Math.abs(m - to) < 0.001) m = to; const e = m * m * m * (m * (m * 6 - 15) + 10);
     if (m > 0 || R.cam.position.z !== base.z) { near.x = group.position.x; R.cam.position.set(lerp(base.x, near.x, e), lerp(base.y, near.y, e), Math.exp(lerp(Math.log(base.z), Math.log(near.z), e))); R.cam.setViewOffset(W, H, lerp(0, near.ox ?? 0, e), lerp(base.off, near.off, e), W, H); R.cam.near = lerp(50, 12, e); R.cam.updateProjectionMatrix(); group.rotation.y = lerp(yaw0, 0, e); glassHead.rotation.x = lerp(tilt0, 0, e); R.wall.position.x = wallX + slide * e; const half = (near.z - group.position.z) * Math.tan(THREE.MathUtils.degToRad(R.cam.fov / 2)) * (W / H); for (const a of aside) a.g.visible = m < 0.97 || (a.g.position.z < near.z - 30 && Math.abs(a.g.position.x - group.position.x) < half * 1.25 + 60); for (const a of aside) a.g.position.x = lerp(a.x, a.to, e); }
     if (waiting) tell(tracker.got < 0.995 ? `Fetching the face tracker, ${Math.round(tracker.got * 100)}%.` : 'Getting ready to measure.'); tracker.spent = 0; watch.set(group.position.x, 100, group.position.z + 90); if (sayFor > 0 && (sayFor -= dt) <= 0) tell('');
-    if (live && stream && video.readyState >= 2 && (fresh || !('requestVideoFrameCallback' in video))) {
-      fresh = false; pen.drawImage(video, 0, 0, shot.width, shot.height); vtex.needsUpdate = true; /* the face is looked for in the very picture that is shown, so the glasses never lag */ if (live >= 1) { const s = tracker.see(shot, shot.width, shot.height, performance.now()); ref.update(s, shot);
-      if (s) { if (s.sure >= 1 && live === 1) { live = 2; dress(); tell('Pull the rim to change the shape.', 5); } else if (live === 2 && msg.textContent?.startsWith('I can')) tell(''); } else if (tracker.lost > 1.2) tell('I can’t see a face. More light helps.'); }
+    // The face is looked for in the very picture that is shown next, so the glasses never slip behind it.
+    if (live && stream && !busy && video.readyState >= 2 && (fresh || !('requestVideoFrameCallback' in video))) {
+      fresh = false; pen.drawImage(video, 0, 0, shot.width, shot.height); const from = stream; if (live < 1) vtex.needsUpdate = true; else { busy = true; tracker.look(shot).then(o => { busy = false; if (stream === from) got = o; }, () => { busy = false; }); }
+    }
+    if (got) {
+      const s = tracker.see(got, shot.width, shot.height, performance.now()); vtex.needsUpdate = true; ref.update(s, got.light); got = null;
+      if (s) { if (s.sure >= 1 && live === 1) { live = 2; dress(); tell('Pull the rim to change the shape.', 5); } else if (live === 2 && msg.textContent?.startsWith('I can')) tell(''); } else if (tracker.lost > 1.2) tell('I can’t see a face. More light helps.');
     }
     if (dirty && spec) { dirty = false; ref.dress(spec, false); }
     ref.render(dt);
