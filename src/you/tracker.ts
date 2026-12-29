@@ -49,7 +49,7 @@ export class Tracker {
   }
   /** Looks at a picture and answers when it is done. */
   async look(src: HTMLCanvasElement): Promise<Look> {
-    if (this.worker) { const b = await createImageBitmap(src); return this.ask<Look>('look', [b, this.mode, performance.now()], [b]); }
+    if (this.worker) { const k = Math.min(1, (this.mode === 'VIDEO' ? 800 : 1600) / src.width), b = await createImageBitmap(src, { resizeWidth: Math.round(src.width * k), resizeHeight: Math.round(src.height * k), resizeQuality: 'medium' }); return this.ask<Look>('look', [b, this.mode, performance.now()], [b]); }
     const t = performance.now(), o = this.local_!.look(src, this.mode, t); this.spent = performance.now() - t; this.ms += (this.spent - this.ms) * 0.1; return o;
   }
   forget() { this.n = 0; this.units = []; this.pds = []; this.lost = 0; this.pos.forEach(e => e.reset()); this.rot.forEach(e => e.reset()); }

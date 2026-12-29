@@ -26,7 +26,7 @@ export class Reflection {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(468 * 3), 3)); g.setIndex(FACES);
     const solid = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }); this.face = new THREE.Mesh(g, solid); this.face.renderOrder = -5; this.face.frustumCulled = false;
     this.skull = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), solid); this.skull.renderOrder = -5;
-    this.shade = new THREE.Mesh(g, new THREE.ShadowMaterial({ color: '#120a08', opacity: 0.34, transparent: true, depthWrite: false })); this.shade.receiveShadow = true; this.shade.renderOrder = -4; this.shade.frustumCulled = false; this.face.position.z = -7; this.head.add(this.face, this.skull, this.shade);
+    this.shade = new THREE.Mesh(g, new THREE.ShadowMaterial({ color: '#120a08', opacity: 0.24, transparent: true, depthWrite: false })); this.shade.receiveShadow = true; this.shade.renderOrder = -4; this.shade.frustumCulled = false; this.face.position.z = -7; this.head.add(this.face, this.skull, this.shade);
     this.key.castShadow = true; this.key.shadow.mapSize.set(1024, 1024); this.key.shadow.radius = 5; this.key.shadow.bias = -0.0006; this.key.shadow.normalBias = 1.2; Object.assign(this.key.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 40, far: 700 });
   }
 
@@ -72,6 +72,7 @@ export class Reflection {
   }
   /** No point drawing more pixels than the mirror covers on screen. */
   sharp(px: number) { const n = Math.round(Math.min(this.most, Math.max(384, px)) / 64) * 64; if (n !== this.rt.width) this.rt.setSize(n, n); }
+  get falling() { return this.drop; }
   settle() { this.settled = 1; }
   center() { this.follow(1); }
   private follow(k: number) { if (!this.seen || !this.shape) return; const M = this.head.matrix, c = new THREE.Vector3(0, -12, 0).applyMatrix4(M), th = Math.tan(D(FOV / 2)), size = (this.shape.width * new THREE.Vector3().setFromMatrixScale(M).x) / (-c.z * th * 2); this.aim(lerp(this.cx, 0.5 + c.x / (-c.z * th * this.aspect) / 2, k), lerp(this.cy, 0.5 - c.y / (-c.z * th) / 2, k), Math.max((size * 1000) / 0.66, Math.min((size * 1000) / 0.47, 2200 * this.aspect * Math.min(this.cx, 1 - this.cx))), k * 0.7 + (k === 1 ? 0.3 : 0)); }
@@ -98,7 +99,7 @@ export class Reflection {
     this.scene.updateMatrixWorld(true); const M = bust ? this.bustG.matrixWorld : this.head.matrixWorld, h = this.shape;
     if (h) { // nothing of the arms shows once they are behind the ears
       const at = new THREE.Vector3(0, 0, bust ? -400 : h.ear.z).applyMatrix4(M), n = new THREE.Vector3(0, 0, 1).transformDirection(M); this.clip.setFromNormalAndCoplanarPoint(n, at);
-      const o = new THREE.Vector3(0, 0, 0).applyMatrix4(M), s = new THREE.Vector3().setFromMatrixScale(M).x; this.key.target.position.copy(o); this.key.position.copy(o).add(new THREE.Vector3(bust ? -150 : clamp(this.light.side * 500, -190, 190), 250, 240).multiplyScalar(s)); const c = this.key.shadow.camera, q = 110 * s; if (Math.abs(c.right - q) > 2) { c.left = c.bottom = -q; c.right = c.top = q; c.far = 700 * s; c.updateProjectionMatrix(); }
+      const o = new THREE.Vector3(0, 0, 0).applyMatrix4(M), s = new THREE.Vector3().setFromMatrixScale(M).x; this.key.target.position.copy(o); this.key.position.copy(o).add(new THREE.Vector3(bust ? -150 : clamp(this.light.side * 500, -190, 190), bust ? 250 : 150, 240).multiplyScalar(s)); const c = this.key.shadow.camera, q = 110 * s; if (Math.abs(c.right - q) > 2) { c.left = c.bottom = -q; c.right = c.top = q; c.far = 700 * s; c.updateProjectionMatrix(); }
     }
     this.scene.updateMatrixWorld(true); const old = r.getRenderTarget(), lc = r.localClippingEnabled, tm = r.toneMapping, cc = new THREE.Color(); r.getClearColor(cc); const au = r.shadowMap.autoUpdate, ts = r.transmissionResolutionScale; r.shadowMap.autoUpdate = true; r.transmissionResolutionScale = 0.6; r.localClippingEnabled = true; r.toneMapping = THREE.NoToneMapping; r.setClearColor(0x000000, 1); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(old); r.shadowMap.autoUpdate = au; r.transmissionResolutionScale = ts; r.localClippingEnabled = lc; r.toneMapping = tm; r.setClearColor(cc, 1);
   }
