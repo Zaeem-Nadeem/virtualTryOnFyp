@@ -1,13 +1,52 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/FitvizLogo.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FitViz</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<title>FitViz, put them on someone</title>
+<meta name="description" content="Put the glasses on someone. FitViz draws every pair to fit the face that wears it.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta property="og:title" content="FitViz. Put them on someone.">
+<meta property="og:description" content="Put glasses on a pear and it wakes up. Put them on yourself and they fit.">
+<meta property="og:image" content="https://fitviz.vercel.app/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#7f9cc0">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<main>
+  <h1>FitViz. Put them on someone.</h1>
+  <p>A stone, an egg, a blueberry, a lemon, a pear, a cactus and a mirror stand on a sunny ledge. Whatever you give glasses to wakes up. Press 1 to 7 to give each one a pair, or try them on yourself.</p>
+</main>
+<p id="hint">Hold the glasses over anything.</p>
+<p id="note" aria-live="polite"></p>
+<nav id="foot"><button id="enter" class="solid">Try them on yourself</button><button id="more" class="plain">About</button></nav>
+<section id="you" hidden aria-label="Try glasses on yourself">
+  <p id="msg" role="status"></p>
+  <div id="ask">
+    <h2>Your turn.</h2>
+    <div class="row"><button id="cam" class="solid">Use my camera</button><button id="pic" class="solid soft">Use a photo</button><button id="bust" class="solid soft">Borrow a face</button></div>
+    <p>Your picture stays on this device. It is never uploaded or stored.</p>
+    <button id="leave" class="plain">Back</button>
+    <input id="file" type="file" accept="image/*" hidden>
+  </div>
+  <div id="bar" hidden>
+    <div id="lend" role="group" aria-label="Whose pair to borrow"></div>
+    <div class="mid"><div id="beads" role="group" aria-label="Colour"></div>
+    <output id="size"></output></div>
+    <div class="row"><button id="save" class="solid">Save<span class="wide"> picture</span></button><button id="face" class="solid soft" hidden>Another face</button><button id="other" class="solid soft">Other ways</button><button id="back" class="plain">Back</button></div>
+  </div>
+</section>
+<dialog id="about">
+  <h2 tabindex="-1" autofocus>About FitViz</h2>
+  <p>FitViz draws glasses to the size of a face. A pair here is a short list of millimetres, and the 3D shape, the light it lets through and its shadow all come from those numbers.</p>
+  <p>In the mirror, a face tracker finds 478 points and uses the coloured part of your eye as a ruler, because it is close to 11.7 mm across in most adults. On three test heads of known size, the distance between the pupils came out within about 4 mm. It is a good guide for choosing a frame, and it does not replace an optician.</p>
+  <p>The tracker runs inside your browser. Camera pictures and photos are never sent anywhere.</p>
+  <p>FitViz began as a final year project by a team of three: Zaeem Nadeem and two teammates, supervised by Dr. Naeem Aslam.</p>
+  <p class="fine">Borrowed faces come from ICT-FaceKit, copyright 2020 USC Institute for Creative Technologies, MIT License. Face tracking by MediaPipe, Apache License 2.0. 3D drawing by three.js, MIT License. Typeface: Schibsted Grotesk, SIL Open Font License.</p>
+  <form method="dialog"><button class="solid">Close</button></form>
+</dialog>
+<script type="module" src="/src/main.ts"></script>
+</body>
 </html>
