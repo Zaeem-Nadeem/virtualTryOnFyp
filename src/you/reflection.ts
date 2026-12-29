@@ -16,7 +16,7 @@ export class Reflection {
   private key = new THREE.DirectionalLight('#fff', 2.6); private hemi = new THREE.HemisphereLight('#fff', '#998', 0.9); private clip = new THREE.Plane(); private aspect = 16 / 9;
   frame?: Frame; unit = 1; shape?: HeadShape; private seated = new THREE.Vector3(); private seen: Seen | null = null; private drop = 0; private show = 0; private settled = 0;
   mode: 'none' | 'live' | 'bust' = 'none'; private heads?: HeadSet; private bust?: THREE.Mesh; who = 0; private PD = [63.12, 59.29, 68.32]; turn = 0.3; turnTo = 0.3; private room: THREE.Color = new THREE.Color('#8fa9cf');
-  private light = { r: 0.6, g: 0.6, b: 0.6, side: 0 }; private tiny = document.createElement('canvas');
+  private light = { r: 0.6, g: 0.6, b: 0.6, side: 0 };
 
   constructor(private r: THREE.WebGLRenderer, private most: number, env: THREE.Texture, private make: (s: FrameSpec, scale: number) => Frame, private free: (f: Frame) => void) {
     this.rt = new THREE.WebGLRenderTarget(most, most, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -28,7 +28,6 @@ export class Reflection {
     this.skull = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), solid); this.skull.renderOrder = -5;
     this.shade = new THREE.Mesh(g, new THREE.ShadowMaterial({ color: '#120a08', opacity: 0.34, transparent: true, depthWrite: false })); this.shade.receiveShadow = true; this.shade.renderOrder = -4; this.shade.frustumCulled = false; this.face.position.z = -7; this.head.add(this.face, this.skull, this.shade);
     this.key.castShadow = true; this.key.shadow.mapSize.set(1024, 1024); this.key.shadow.radius = 5; this.key.shadow.bias = -0.0006; this.key.shadow.normalBias = 1.2; Object.assign(this.key.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 40, far: 700 });
-    this.tiny.width = this.tiny.height = 16;
   }
 
   picture(tex: THREE.Texture, w: number, h: number) { this.mode = 'live'; this.aspect = w / h; this.backMat.uniforms.t.value = tex; this.back.visible = true; if (this.bust) this.bust.visible = false; this.settled = 0; this.show = 0; this.seen = null; this.aim(0.5, 0.5); }
@@ -62,14 +61,14 @@ export class Reflection {
   }
 
   /** A new picture has been looked at. */
-  update(s: Seen | null, src?: CanvasImageSource) {
+  update(s: Seen | null, light?: Uint8ClampedArray | null) {
     this.seen = s; if (!s) return; this.unit = s.unit; const pos = this.face.geometry.attributes.position as THREE.BufferAttribute, a = pos.array as Float32Array, u = s.unit;
     for (let i = 0; i < 468; i++) { a[i * 3] = s.local[i * 3] * u; a[i * 3 + 1] = (s.local[i * 3 + 1] - s.eyeY) * u; a[i * 3 + 2] = (s.local[i * 3 + 2] - s.eyeZ) * u; } pos.needsUpdate = true; this.face.geometry.computeVertexNormals();
     // Head space is now real millimetres around the pupils, so the pose carries the scale back.
     this.head.matrix.copy(s.pose).multiply(new THREE.Matrix4().makeTranslation(0, s.eyeY, s.eyeZ)).multiply(new THREE.Matrix4().makeScale(1 / u, 1 / u, 1 / u)); this.head.matrixWorldNeedsUpdate = true;
     { const e = s.pose.elements, yaw = Math.abs(Math.atan2(e[8], e[10])); this.face.position.z = -lerp(15, 5, clamp((yaw - 0.2) / 0.3, 0, 1)); } this.measure(s); const h = this.shape!; this.skull.scale.set(h.width / 2 + 1, 102, 92); this.skull.position.set(0, 18, h.ear.z + 4); this.settled = s.sure;
     this.follow(0.08);
-    if (src) this.meter(src);
+    if (light) this.meter(light);
   }
   /** No point drawing more pixels than the mirror covers on screen. */
   sharp(px: number) { const n = Math.round(Math.min(this.most, Math.max(384, px)) / 64) * 64; if (n !== this.rt.width) this.rt.setSize(n, n); }
@@ -77,9 +76,9 @@ export class Reflection {
   center() { this.follow(1); }
   private follow(k: number) { if (!this.seen || !this.shape) return; const M = this.head.matrix, c = new THREE.Vector3(0, -12, 0).applyMatrix4(M), th = Math.tan(D(FOV / 2)), size = (this.shape.width * new THREE.Vector3().setFromMatrixScale(M).x) / (-c.z * th * 2); this.aim(lerp(this.cx, 0.5 + c.x / (-c.z * th * this.aspect) / 2, k), lerp(this.cy, 0.5 - c.y / (-c.z * th) / 2, k), Math.max((size * 1000) / 0.66, Math.min((size * 1000) / 0.47, 2200 * this.aspect * Math.min(this.cx, 1 - this.cx))), k * 0.7 + (k === 1 ? 0.3 : 0)); }
   /** Copies the light in the room onto the glasses: how bright, what colour, from which side. */
-  private meter(src: CanvasImageSource) {
-    const g = this.tiny.getContext('2d', { willReadFrequently: true })!; g.drawImage(src, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data; let R = 0, G = 0, B = 0, l = 0, r = 0; for (let i = 0; i < 256; i++) { const a = d[i * 4], b = d[i * 4 + 1], c = d[i * 4 + 2]; R += a; G += b; B += c; (i % 16 < 8 ? (l += a + b + c) : (r += a + b + c)); }
-    const t = this.light, k = 0.08; t.r = lerp(t.r, R / 65280, k); t.g = lerp(t.g, G / 65280, k); t.b = lerp(t.b, B / 65280, k); t.side = lerp(t.side, (r - l) / (r + l + 1), k);
+  private meter(d: Uint8ClampedArray) {
+    let R = 0, G = 0, B = 0, l = 0, r = 0; for (let i = 0; i < 256; i++) { const a = d[i * 4], b = d[i * 4 + 1], c = d[i * 4 + 2]; R += a; G += b; B += c; (i % 16 < 8 ? (l += a + b + c) : (r += a + b + c)); }
+    const t = this.light, k = 0.35; t.r = lerp(t.r, R / 65280, k); t.g = lerp(t.g, G / 65280, k); t.b = lerp(t.b, B / 65280, k); t.side = lerp(t.side, (r - l) / (r + l + 1), k);
     const m = Math.max(0.08, (t.r + t.g + t.b) / 3), e = clamp(0.35 + m * 1.35, 0.4, 1.5), col = new THREE.Color(t.r / m, t.g / m, t.b / m).lerp(new THREE.Color(1, 1, 1), 0.55); this.scene.environmentIntensity = e * 0.75; this.key.intensity = 2.2 * e; this.key.color.copy(col); this.hemi.color.copy(col); this.hemi.intensity = 0.8 * e;
   }
 
