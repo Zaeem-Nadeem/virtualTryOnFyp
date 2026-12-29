@@ -14,8 +14,10 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = ma
 const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.transmissionResolutionScale = 0.5;
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#7f9cc0'); const cam = new THREE.PerspectiveCamera(22, 1, 50, 6000), env = daylight(r); scene.environment = env; scene.environmentIntensity = 0.42;
 scene.add(new THREE.HemisphereLight('#6fa6ff', '#7aa0dc', 1.8));
-const sunL = new THREE.DirectionalLight('#ffe9cb', 4.4); sunL.castShadow = true; sunL.shadow.mapSize.setScalar(small ? 1536 : 3072); Object.assign(sunL.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: SPAN / 2, bottom: -SPAN / 2, near: 400, far: 2400 }); sunL.shadow.normalBias = 0.8; sunL.shadow.radius = 2.6; scene.add(sunL, sunL.target);
-const tint = new Tint(small ? 768 : 1280), lensMat = coatedLens(env); lensMat.envMapIntensity = 0.2;
+// Built-in graphics get a lighter sun: smaller shadow maps, redrawn every other frame.
+const weak = small || /intel|mali|adreno|powervr|swiftshader|basic render/i.test(String(r.getContext().getParameter(r.getContext().RENDERER)));
+const sunL = new THREE.DirectionalLight('#ffe9cb', 4.4); sunL.castShadow = true; sunL.shadow.mapSize.setScalar(weak ? 1536 : 2560); Object.assign(sunL.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: SPAN / 2, bottom: -SPAN / 2, near: 400, far: 2400 }); sunL.shadow.normalBias = 0.8; sunL.shadow.radius = 2.6; scene.add(sunL, sunL.target);
+const tint = new Tint(weak ? 768 : 1280), lensMat = coatedLens(env); lensMat.envMapIntensity = 0.2;
 
 /* ---- glasses ---- */
 const COLOURS = [{ c: '#ff3c14', glow: '#ff4a1a', d: 8 }, { c: '#0c8f5a', glow: '#4cc38a', d: 8 }, { c: '#ff9d1c', glow: '#ffc646', d: 9 }, { c: '#1296c4', glow: '#4db4e0', d: 9 }, { c: '#4a4441', glow: '#7a736c', d: 7 }];
@@ -45,7 +47,7 @@ const L = Object.fromEntries(lives.map(l => [l.thing.name, l]));
 /* ---- layout ---- */
 let W = 1, H = 1, vw = 700, vh = 400, tall = false, quality = 1; const CY = 128, shiftY = { v: 0 }, view = { x: 0, y: 0, z: 0, off: 0 };
 function layout() {
-  W = innerWidth; H = innerHeight; tall = H > W * 1.05; const dpr = Math.max(0.8, Math.min(devicePixelRatio || 1, small ? 1.75 : 2) * quality); r.setPixelRatio(dpr); r.setSize(W, H, false);
+  W = innerWidth; H = innerHeight; tall = H > W * 1.05; const dpr = Math.max(0.8, Math.min(devicePixelRatio || 1, small ? 1.75 : weak ? 1.25 : 2) * quality); r.setPixelRatio(dpr); r.setSize(W, H, false);
   const spots: Record<string, [number, number, number]> = tall ? { Mirror: [84, -62, -0.12], Pear: [-6, -58, 0], Cactus: [-92, -52, 0.1], Lemon: [44, 38, -0.15], Stone: [-82, 52, 0.12], Egg: [104, 46, -0.1], Blueberry: [-14, 74, 0] } : { Stone: [-246, 14, 0.14], Blueberry: [-168, 58, 0.1], Egg: [-112, -6, 0.06], Lemon: [-14, 34, 0.02], Pear: [84, -20, -0.05], Cactus: [186, 4, -0.1], Mirror: [280, -34, -0.14] };
   for (const t of things) { const s = spots[t.name]; t.group.position.set(s[0], 0, s[1]); t.group.rotation.y = s[2]; } scene.updateMatrixWorld(true);
   const T = Math.tan(THREE.MathUtils.degToRad(11)); vw = tall ? 308 : Math.max(664, 392 * (W / H)); vh = vw * (H / W); const D = vw / (2 * T * (W / H));
@@ -107,8 +109,8 @@ function step(now: number) {
 
   mirror?.update(dt);
   sun.set(-0.62 + es.x * 0.1, 0.62 + es.y * 0.06, 0.86).normalize(); sunL.position.copy(at).addScaledVector(sun, 1400); sunL.target.position.copy(at); tint.aim(sun, at); sunUniforms.win.value.set(tall ? 6 : 36, tall ? 26 : 22, tall ? 150 : 262, tall ? 205 : 158);
-  if ((window as unknown as { skip?: boolean }).skip) return;
-  scene.updateMatrixWorld(); const rest = !!mirror?.still && ++beat % 8 !== 0; if (!rest) tint.render(r, scene, glasses); r.shadowMap.autoUpdate = !rest; r.render(scene, cam); r.shadowMap.autoUpdate = true;
+  if ((window as unknown as { skip?: boolean }).skip || mirror?.quiet) return;
+  scene.updateMatrixWorld(); const rest = ++beat % (mirror?.still ? 8 : weak ? 2 : 1) !== 0; if (!rest) tint.render(r, scene, glasses); r.shadowMap.autoUpdate = !rest; r.render(scene, cam); r.shadowMap.autoUpdate = true;
 
   if (T > 2.2) mirror?.early();
   if (mirror?.on) { note.classList.remove('on'); saying = null; }
