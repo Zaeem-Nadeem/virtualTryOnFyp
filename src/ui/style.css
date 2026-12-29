@@ -32,6 +32,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 #size { display: block; font-size: 15px; font-weight: 600; white-space: pre-line; line-height: 1.35; }
 dialog { margin: auto; border: 0; padding: clamp(22px, 3vw, 40px); max-width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; background: #f6f0e6; color: var(--ink); border-radius: 6px; } dialog::backdrop { background: #0c214880; }
 dialog h2 { font-size: 34px; letter-spacing: -.04em; line-height: 1.05; } dialog p { margin-top: 14px; } dialog .fine { font-size: 14px; } dialog form { margin-top: 20px; }
+@media (min-width: 721px), (orientation: landscape) { #foot { bottom: auto; left: auto; right: clamp(18px, 3.4vw, 56px); top: clamp(14px, 2.4vw, 32px); flex-direction: row-reverse; } #hint { top: auto; right: auto; left: clamp(18px, 3.4vw, 56px); bottom: clamp(16px, 2.6vw, 34px); } }
 @media (max-width: 1180px) { #bar { grid-template-columns: auto 1fr; } #bar .row { grid-column: 1 / -1; justify-content: start; } #ask { flex-wrap: wrap; } #ask p { margin: 0; max-width: none; } }
 @media (max-width: 720px) {
   #hint { top: 23px; font-size: 15px; } .solid { padding: 0 17px; }
