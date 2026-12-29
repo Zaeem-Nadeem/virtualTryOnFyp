@@ -15,7 +15,7 @@ const $ = <T extends Element>(q: string) => document.querySelector(q) as T, { cl
 
 export function startMirror(R: Room) {
   const you = $<HTMLElement>('#you'), ask = $<HTMLElement>('#ask'), bar = $<HTMLElement>('#bar'), lend = $<HTMLElement>('#lend'), beads = $<HTMLElement>('#beads'), size = $<HTMLElement>('#size'), msg = $<HTMLElement>('#msg'), enter = $<HTMLButtonElement>('#enter'), file = $<HTMLInputElement>('#file'), faceB = $<HTMLButtonElement>('#face');
-  const M = R.L.Mirror, group = M.thing.group, glassHead = group.getObjectByName('glass')!, disc = group.getObjectByName('disc') as THREE.Mesh, mat = disc.material as THREE.MeshStandardMaterial, roomMap = mat.emissiveMap;
+  const M = R.L.Mirror, group = M.thing.group, glassHead = group.getObjectByName('glass')!, disc = group.getObjectByName('disc') as THREE.Mesh, mat = disc.material as THREE.MeshStandardMaterial, roomMap = mat.emissiveMap; disc.layers.enable(3);
   const ref = new Reflection(R.r, R.small ? 896 : 1280, R.env, s => R.makePair(s, colour), R.drop); ref.rt.texture.wrapS = THREE.RepeatWrapping; ref.rt.texture.repeat.x = -1; ref.rt.texture.offset.x = 1;
   const people = R.lives.filter(l => l.thing.face), tracker = new Tracker(); let loaded: Promise<void> | undefined, colour = 1, from: Alive = R.L.Pear, spec: FrameSpec | null = null, own = false;
   let on = false, m = 0, W = 1, H = 1, base: View = { x: 0, y: 0, z: 0, off: 0 }, near: View = { ...base }, yaw0 = group.rotation.y, wallX = 0, slide = 0, tilt0 = -0.1, aside: { g: THREE.Object3D; x: number; to: number }[] = [], dirty = false, sayFor = 0, live = 0, stream: MediaStream | null = null, still: THREE.Texture | null = null, portraits = false;
@@ -104,8 +104,8 @@ export function startMirror(R: Room) {
     }
     if (dirty && spec) { dirty = false; ref.dress(spec, false); }
     // With the camera on, draw when there is a new picture. That leaves the graphics chip free to look at the next one.
-    owed += dt; quiet = live >= 1 && m === 1 && !!stream && !news && !grip && ref.falling < 0.03 && owed < 0.09; if (quiet) return;
+    owed += dt; quiet = live >= 1 && m === 1 && !!stream && !news && !grip && ref.falling < 0.03 && owed < 0.25; if (quiet) return;
     ref.render(owed); owed = 0; news = false;
   }
-  return { get on() { return on; }, get still() { return m === 1; }, get quiet() { return quiet; }, early: portrait, prefetch: () => void tracker.fetch().catch(() => 0), watch, open, close, layout, update, photo, borrow, ref, tracker, down, move, up, choose, people };
+  return { get on() { return on; }, get still() { return m === 1; }, get quiet() { return quiet; }, get live() { return live === 2 && m === 1 && !!stream; }, early: portrait, prefetch: () => void tracker.fetch().catch(() => 0), watch, open, close, layout, update, photo, borrow, ref, tracker, down, move, up, choose, people };
 }
