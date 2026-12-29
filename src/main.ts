@@ -11,7 +11,7 @@ import { startMirror } from './mirror';
 
 const $ = <T extends Element>(q: string) => document.querySelector(q) as T, canvas = $<HTMLCanvasElement>('#gl'), note = $<HTMLElement>('#note'), hint = $<HTMLElement>('#hint');
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(pointer: coarse)').matches, { clamp } = THREE.MathUtils, byHand = !!(window as unknown as { hand?: boolean }).hand;
-const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.transmissionResolutionScale = small ? 0.5 : 0.75;
+const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.transmissionResolutionScale = 0.5;
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#7f9cc0'); const cam = new THREE.PerspectiveCamera(22, 1, 50, 6000), env = daylight(r); scene.environment = env; scene.environmentIntensity = 0.42;
 scene.add(new THREE.HemisphereLight('#6fa6ff', '#7aa0dc', 1.8));
 const sunL = new THREE.DirectionalLight('#ffe9cb', 4.4); sunL.castShadow = true; sunL.shadow.mapSize.setScalar(small ? 1536 : 3072); Object.assign(sunL.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: SPAN / 2, bottom: -SPAN / 2, near: 400, far: 2400 }); sunL.shadow.normalBias = 0.8; sunL.shadow.radius = 2.6; scene.add(sunL, sunL.target);
@@ -67,7 +67,7 @@ const ptr = new THREE.Vector2(0.1, 0.15), hv = new THREE.Vector3(), hp = new THR
 const v = new THREE.Vector3(), scr = (p: THREE.Vector3) => { v.copy(p).project(cam); return [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H] as const; };
 function under(x: number, y: number): Alive | null { let best: Alive | null = null, bd = 1; for (const l of lives) { const g = l.thing.group.position, a = scr(goal.set(g.x, g.y + l.thing.h * (l.thing.name === 'Mirror' ? 0.67 : l.thing.name === 'Cactus' ? 0.6 : 0.52), g.z)), mm = W / vw, rx = Math.max(24, l.thing.r * mm * 1.02), ry = Math.max(26, l.thing.h * mm * (l.thing.name === 'Mirror' ? 0.36 : 0.56)), d = Math.hypot((x - a[0]) / rx, (y - a[1]) / ry); if (d < bd) { bd = d; best = l; } } return best; }
 
-let mirror: ReturnType<typeof startMirror> | undefined;
+let beat = 0, mirror: ReturnType<typeof startMirror> | undefined;
 let ac: AudioContext | undefined; 
 function sing(n: number, soft = 1) { if (!ac) return; const t = ac.currentTime, f = 261.6 * Math.pow(2, n / 12); for (const [m, a, d] of [[1, 0.16, 0.9], [3.98, 0.05, 0.25], [9.2, 0.02, 0.08]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * soft, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); } }
 addEventListener('pointerdown', () => { try { ac ??= new AudioContext(); void ac.resume(); } catch { /* quiet is fine */ } });
@@ -89,7 +89,7 @@ const about = $<HTMLDialogElement>('#about'); $<HTMLButtonElement>('#more').oncl
 const sun = new THREE.Vector3(), at = new THREE.Vector3(0, 60, -30), es = new THREE.Vector2(0.1, 0.1); let last = performance.now(), T = 0, slow = 0;
 function step(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.05); last = now; T += dt; idle += dt; cool -= dt;
-  if (T > 3 && !byHand) { slow = slow * 0.96 + dt * 0.04; if (slow > 0.027 && quality > 0.5) { quality *= 0.8; slow = 0.012; layout(); } }
+  if (T > 3 && !byHand) { slow = slow * 0.95 + Math.max(0, dt - (mirror?.tracker.spent ?? 0) / 1000) * 0.05; if (slow > 0.0215 && quality > 0.56) { quality *= 0.87; slow = 0.014; layout(); } }
   es.lerp(ptr, 1 - Math.exp(-dt * 2.5));
   // Nobody touching anything? The glasses show what they do.
   if (!used && T > 1.9 && !L.Pear.on && !mirror?.on) give(L.Pear); if (used && idle > 7 && !small && !over && pair) { idle = 0; }
@@ -108,9 +108,9 @@ function step(now: number) {
   mirror?.update(dt);
   sun.set(-0.62 + es.x * 0.1, 0.62 + es.y * 0.06, 0.86).normalize(); sunL.position.copy(at).addScaledVector(sun, 1400); sunL.target.position.copy(at); tint.aim(sun, at); sunUniforms.win.value.set(tall ? 6 : 36, tall ? 26 : 22, tall ? 150 : 262, tall ? 205 : 158);
   if ((window as unknown as { skip?: boolean }).skip) return;
-  scene.updateMatrixWorld(); tint.render(r, scene, glasses); r.render(scene, cam);
+  scene.updateMatrixWorld(); const rest = !!mirror?.still && ++beat % 8 !== 0; if (!rest) tint.render(r, scene, glasses); r.shadowMap.autoUpdate = !rest; r.render(scene, cam); r.shadowMap.autoUpdate = true;
 
   if (mirror?.on) { note.classList.remove('on'); saying = null; }
   if (saying) { sayT += dt; if (sayT > 5.5 && !(over === saying)) { note.classList.remove('on'); saying = null; } else { const g = saying.thing.group.position, a = scr(goal.set(g.x, -6, tall ? g.z + 26 : FRONT)), w = note.offsetWidth; note.style.transform = `translate(${clamp(a[0] - w / 2, 14, W - w - 14).toFixed(1)}px, ${Math.min(a[1] + 14, H - note.offsetHeight - 14).toFixed(1)}px)`; } }
 }
-document.fonts.load('700 60px "Schibsted Grotesk Variable"').catch(() => 0).then(() => { layout(); addEventListener('resize', layout); newPair(); lives.forEach((l, i) => setTimeout(() => { if (!l.on) ready.set(l, makePair(l.thing.spec, l.thing.colour, l.scale)); }, 300 + i * 160)); r.compile(scene, cam); mirror = startMirror({ r, scene, cam, wall, env, L, lives, small, still, makePair: (s, c) => makePair(s, c, 1, 1.25), drop, ready, colours: COLOURS, redraw: () => { tint.render(r, scene, glasses); r.render(scene, cam); }, sing }); mirror.layout(W, H, view); if (location.hash === '#mirror') mirror.open(); if (import.meta.env.DEV) Object.assign(window as object, { done: 'ok', fv: { get mirror() { return mirror; }, step, give, L, lives, point, r, scene, cam, THREE, use() { used = true; } } }); if (!byHand) r.setAnimationLoop(step); });
+document.fonts.load('700 60px "Schibsted Grotesk Variable"').catch(() => 0).then(() => { layout(); addEventListener('resize', layout); newPair(); lives.forEach((l, i) => setTimeout(() => { if (!l.on) ready.set(l, makePair(l.thing.spec, l.thing.colour, l.scale)); }, 300 + i * 160)); r.compile(scene, cam); mirror = startMirror({ r, scene, cam, wall, hand, env, L, lives, small, still, makePair: (s, c) => makePair(s, c, 1, 1.25), drop, ready, colours: COLOURS, redraw: () => { tint.render(r, scene, glasses); r.render(scene, cam); }, sing }); mirror.layout(W, H, view); if (!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) setTimeout(mirror.prefetch, 2500); setTimeout(() => { if (!mirror!.on) mirror!.early(); }, 1700); if (location.hash === '#mirror') mirror.open(); if (import.meta.env.DEV) Object.assign(window as object, { done: 'ok', fv: { get mirror() { return mirror; }, step, give, L, lives, point, r, scene, cam, THREE, use() { used = true; } } }); if (!byHand) r.setAnimationLoop(step); });
